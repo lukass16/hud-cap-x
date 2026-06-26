@@ -1,0 +1,14 @@
+[project]
+name = "capx-hud"
+version = "0.1.0"
+requires-python = ">=3.11"
+# `capx` is intentionally not pinned here: it brings a large, simulator-specific
+# dependency tree (Robosuite/LIBERO/BEHAVIOR + CUDA) that is installed once into
+# the runtime env (see the repo's conda setup). Install it in the same env that
+# runs this environment, e.g.:
+#   uv sync --active --extra robosuite      # in the cap-x repo
+#   pip install -e /path/to/hud-python[robot]
+dependencies = ["hud-python"]
+
+[tool.uv]
+package = false

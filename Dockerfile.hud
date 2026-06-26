@@ -1,0 +1,36 @@
+# CaP-X HUD environment image.
+#
+# Unlike a plain text env, CaP-X runs a robot simulator (Robosuite) headless, so
+# this needs a CUDA base + EGL + the cap-x dependency tree. It expects the cap-x
+# repo (with submodules) available at build context as ./cap-x. For local use you
+# usually don't need this at all — `hud eval` runs against your local env.
+#
+# Build from a context that contains both this env and the cap-x checkout, e.g.:
+#   docker build -f Dockerfile.hud -t capx-hud .
+FROM nvidia/cuda:12.6.0-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    MUJOCO_GL=egl \
+    PYOPENGL_PLATFORM=egl \
+    PATH=/root/.local/bin:$PATH
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3.12 python3.12-venv python3-pip git curl ca-certificates \
+        libegl1 libgl1 libosmesa6 libglew-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install uv
+
+WORKDIR /app
+
+# Install the cap-x simulator stack (robosuite extra) into the image.
+COPY cap-x /app/cap-x
+RUN cd /app/cap-x && uv sync --extra robosuite
+
+# Install the HUD SDK + this environment alongside it.
+COPY pyproject.toml /app/
+COPY env.py tasks.py /app/
+RUN cd /app/cap-x && uv pip install hud-python
+
+# Serve the environment's control channel on 8765 (bind 0.0.0.0 for containers).
+EXPOSE 8765
+CMD ["uv", "run", "--project", "/app/cap-x", "hud", "serve", "/app/env.py", "--host", "0.0.0.0", "--port", "8765"]
